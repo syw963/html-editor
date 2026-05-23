@@ -75,10 +75,12 @@ export function parseHtmlSource(source: string): DocumentParts {
   };
 }
 
-export function buildPreviewSrcDoc(parts: DocumentParts, selectedPath: ElementPath | null = null): string {
+export function buildPreviewSrcDoc(parts: DocumentParts, selectedPath: ElementPath | null = null, allowScripts = false): string {
   try {
     const doc = parseDocument(parts.html);
-    doc.querySelectorAll('script').forEach((script) => script.remove());
+    if (!allowScripts) {
+      doc.querySelectorAll('script').forEach((script) => script.remove());
+    }
 
     const style = doc.createElement('style');
     style.setAttribute('data-editor-style', 'true');
@@ -90,6 +92,10 @@ export function buildPreviewSrcDoc(parts: DocumentParts, selectedPath: ElementPa
     if (selectedPath) {
       const selected = getElementByPath(doc, selectedPath);
       selected?.setAttribute('data-editor-selected', 'true');
+    }
+
+    if (allowScripts) {
+      appendExecutableScripts(doc, parts.js);
     }
 
     return serializeDocument(doc);
@@ -143,6 +149,62 @@ function updateStaticSlideIndicators(doc: Document, activeIndex: number, total: 
   if (progress) {
     progress.style.width = `${((activeIndex + 1) / total) * 100}%`;
   }
+}
+
+function appendExecutableScripts(doc: Document, js: string): void {
+  parsePreviewScriptEntries(js).forEach((entry) => {
+    const script = doc.createElement('script');
+    if (entry.type === 'external') {
+      script.src = entry.src;
+      script.async = false;
+    } else {
+      script.textContent = entry.content;
+    }
+    doc.body.appendChild(script);
+  });
+}
+
+function parsePreviewScriptEntries(js: string): Array<{ type: 'external'; src: string } | { type: 'inline'; content: string }> {
+  const entries: Array<{ type: 'external'; src: string } | { type: 'inline'; content: string }> = [];
+  const looseLines: string[] = [];
+  let inlineLines: string[] | null = null;
+
+  const flushInline = () => {
+    if (inlineLines && inlineLines.join('\n').trim()) {
+      entries.push({ type: 'inline', content: inlineLines.join('\n').trim() });
+    }
+    inlineLines = null;
+  };
+
+  js.split('\n').forEach((line) => {
+    const externalMatch = line.match(/^\/\/\s*외부 스크립트\s+\d+:\s*(.+)$/);
+    if (externalMatch) {
+      flushInline();
+      entries.push({ type: 'external', src: externalMatch[1].trim() });
+      return;
+    }
+
+    if (/^\/\/\s*script 태그\s+\d+/.test(line)) {
+      flushInline();
+      inlineLines = [];
+      return;
+    }
+
+    if (inlineLines) {
+      inlineLines.push(line);
+    } else {
+      looseLines.push(line);
+    }
+  });
+
+  flushInline();
+
+  const looseCode = looseLines.join('\n').trim();
+  if (looseCode && !entries.length) {
+    entries.push({ type: 'inline', content: looseCode });
+  }
+
+  return entries;
 }
 
 export function parseDocument(html: string): Document {

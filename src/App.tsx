@@ -27,6 +27,7 @@ export default function App() {
   const [selectedSnapshot, setSelectedSnapshot] = useState<ElementSnapshot | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>('split');
   const [activeCodeTab, setActiveCodeTab] = useState<CodeTab>('html');
+  const [allowPreviewScripts, setAllowPreviewScripts] = useState(false);
   const [message, setMessage] = useState('HTML 파일을 업로드하거나 기본 문서를 바로 편집할 수 있습니다.');
   const partsRef = useRef(parts);
   const historyRef = useRef(history);
@@ -58,6 +59,7 @@ export default function App() {
 
   const handleLoad = useCallback((nextParts: DocumentParts, filename: string) => {
     commitParts(nextParts, null);
+    setAllowPreviewScripts(false);
     setMessage(`${filename} 파일을 불러왔습니다. 미리보기에서 요소를 클릭해 편집하세요.`);
   }, [commitParts]);
 
@@ -260,9 +262,17 @@ export default function App() {
             <PreviewCanvas
               parts={parts}
               selectedPath={selectedPath}
+              allowScripts={allowPreviewScripts}
               onSelect={handleSelect}
               onHtmlCommit={handleHtmlCommit}
               onError={setMessage}
+              onToggleScripts={() => {
+                setAllowPreviewScripts((current) => {
+                  const next = !current;
+                  setMessage(next ? '신뢰한 HTML에 한해 미리보기 스크립트를 실행합니다.' : '미리보기 스크립트 실행을 다시 차단했습니다.');
+                  return next;
+                });
+              }}
             />
           )}
           {viewMode !== 'preview' && (

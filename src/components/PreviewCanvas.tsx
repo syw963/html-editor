@@ -13,19 +13,21 @@ import {
 interface PreviewCanvasProps {
   parts: DocumentParts;
   selectedPath: ElementPath | null;
+  allowScripts: boolean;
   onSelect: (path: ElementPath, snapshot: ElementSnapshot) => void;
   onHtmlCommit: (html: string, path: ElementPath) => void;
   onError: (message: string) => void;
+  onToggleScripts: () => void;
 }
 
 const NON_TEXT_EDITABLE = new Set(['img', 'video', 'audio', 'canvas', 'svg', 'iframe', 'input', 'textarea', 'select']);
 
-export function PreviewCanvas({ parts, selectedPath, onSelect, onHtmlCommit, onError }: PreviewCanvasProps) {
+export function PreviewCanvas({ parts, selectedPath, allowScripts, onSelect, onHtmlCommit, onError, onToggleScripts }: PreviewCanvasProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const latestPartsRef = useRef(parts);
   const selectedPathRef = useRef<ElementPath | null>(selectedPath);
   const inputCommitTimerRef = useRef<number | null>(null);
-  const srcDoc = useMemo(() => buildPreviewSrcDoc(parts), [parts]);
+  const srcDoc = useMemo(() => buildPreviewSrcDoc(parts, null, allowScripts), [allowScripts, parts]);
 
   useEffect(() => {
     latestPartsRef.current = parts;
@@ -130,14 +132,20 @@ export function PreviewCanvas({ parts, selectedPath, onSelect, onHtmlCommit, onE
     <section className="preview-panel" aria-label="미리보기">
       <div className="panel-header">
         <h2>미리보기</h2>
-        <span>스크립트 실행 차단</span>
+        <div className="preview-controls">
+          <span>{allowScripts ? '스크립트 실행 허용' : '스크립트 실행 차단'}</span>
+          <button className={allowScripts ? 'script-toggle active' : 'script-toggle'} type="button" onClick={onToggleScripts}>
+            {allowScripts ? '스크립트 끄기' : '스크립트 허용'}
+          </button>
+        </div>
       </div>
       <iframe
+        key={allowScripts ? 'preview-scripts-on' : 'preview-scripts-off'}
         ref={iframeRef}
         className="preview-frame"
         title="HTML 미리보기"
         srcDoc={srcDoc}
-        sandbox="allow-same-origin allow-forms allow-popups"
+        sandbox={allowScripts ? 'allow-same-origin allow-scripts allow-forms allow-popups' : 'allow-same-origin allow-forms allow-popups'}
         referrerPolicy="no-referrer"
         onLoad={handleFrameLoad}
       />

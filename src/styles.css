@@ -234,6 +234,29 @@ input:disabled {
   font-weight: 650;
 }
 
+.preview-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.script-toggle {
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.script-toggle.active {
+  border-color: #f59e0b;
+  background: #fffbeb;
+  color: #92400e;
+}
+
 .preview-frame {
   width: 100%;
   height: 100%;
