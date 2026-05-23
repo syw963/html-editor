@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kapitza Pendulum — 손영우</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['$','$']], displayMath: [['$$','$$']] },
+  startup: { typeset: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --bg: #f0f4f8;
+  --surface: #ffffff;
+  --accent: #1d4ed8;
+  --accent-l: #3b82f6;
+  --accent-p: #dbeafe;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --green: #059669;
+  --red: #dc2626;
+  --head: 'Space Grotesk', sans-serif;
+  --body: 'Noto Sans KR', sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100vh; overflow: hidden; background: var(--bg); font-family: var(--body); color: var(--text); }
+
+.slide-container { width: 100%; height: 100vh; position: relative; }
+
+.slide {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column;
+  padding: 28px 56px 44px;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.38s ease, transform 0.38s ease;
+  transform: translateX(36px);
+  background: var(--bg);
+  overflow: hidden;
+}
+.slide.active { opacity: 1; pointer-events: all; transform: translateX(0); }
+.slide.exit   { opacity: 0; transform: translateX(-36px); }
+
+/* NAV */
+.nav {
+  position: fixed; bottom: 24px; right: 32px;
+  display: flex; align-items: center; gap: 12px; z-index: 200;
+}
+.nav-btn {
+  width: 38px; height: 38px; border-radius: 50%;
+  border: 1.5px solid var(--border); background: white;
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+  font-size: 17px; color: var(--muted); transition: all .2s;
+}
+.nav-btn:hover { background: var(--accent); color: white; border-color: var(--accent); }
+.counter { font-family: var(--head); font-size: 13px; font-weight: 600; color: var(--muted); }
+
+.progress { position: fixed; bottom: 0; left: 0; right: 0; height: 3px; background: var(--border); z-index: 199; }
+.progress-fill { height: 100%; background: var(--accent); transition: width .38s ease; }
+
+/* SLIDE HEADER */
+.s-num { font-family: var(--head); font-size: 13px; font-weight: 700; letter-spacing: 3px; text-transform: uppercase; color: var(--accent-l); margin-bottom: 5px; }
+.s-title { font-family: var(--head); font-size: clamp(30px, 3.4vw, 44px); font-weight: 700; color: var(--text); border-bottom: 2px solid var(--border); padding-bottom: 12px; margin-bottom: 20px; }
+
+/* CARDS & BOXES */
+.card { background: white; border: 1px solid var(--border); border-radius: 12px; padding: 16px 20px; }
+.card h3 { font-family: var(--head); font-size: 18px; font-weight: 700; color: var(--accent); margin-bottom: 9px; letter-spacing: .3px; }
+
+.eq-box { background: var(--accent-p); border-left: 4px solid var(--accent); border-radius: 0 8px 8px 0; padding: 13px 20px; margin: 9px 0; }
+.eq-label { font-size: 12px; font-weight: 700; color: var(--accent); letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 7px; }
+
+.eq-green  { background: #ecfdf5; border-left-color: var(--green); }
+.eq-purple { background: #f5f3ff; border-left-color: #7c3aed; }
+.eq-red    { background: #fef2f2; border-left-color: var(--red); }
+
+.note { background: #f1f5f9; border-radius: 8px; padding: 13px 17px; font-size: 18px; color: var(--muted); line-height: 1.65; }
+.note strong { color: var(--text); }
+
+.hl-box { background: linear-gradient(135deg, #1d4ed8, #3b82f6); color: white; border-radius: 12px; padding: 22px 28px; text-align: center; }
+.hl-box .sub { font-size: 14px; opacity: .8; margin-bottom: 8px; font-family: var(--head); letter-spacing: 1px; text-transform: uppercase; }
+
+/* STEPS */
+.steps { display: flex; flex-direction: column; gap: 16px; flex: 1; }
+.step  { display: flex; gap: 14px; align-items: flex-start; }
+.step-num { width: 30px; height: 30px; background: var(--accent); color: white; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--head); font-size: 14px; font-weight: 700; flex-shrink: 0; margin-top: 3px; }
+.step-body p { font-size: 18px; color: var(--muted); line-height: 1.6; margin-bottom: 8px; }
+
+/* MathJax scaling */
+mjx-container { font-size: 118% !important; }
+
+/* Number input alongside slider */
+.ctrl input[type=number] {
+  width: 58px; border: 1.5px solid var(--border); border-radius: 6px;
+  padding: 2px 5px; font-family: var(--head); font-size: 12px;
+  font-weight: 600; color: var(--accent); background: white;
+  text-align: center; -moz-appearance: textfield;
+  transition: border-color .15s;
+}
+.ctrl input[type=number]:focus { outline: none; border-color: var(--accent); }
+.ctrl input[type=number]::-webkit-inner-spin-button,
+.ctrl input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+
+/* GRID HELPERS */
+.two-col   { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; flex: 1; min-height: 0; }
+.two-col-r { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; flex: 1; min-height: 0; }
+.two-col-l { display: grid; grid-template-columns: 1fr 1.2fr; gap: 24px; flex: 1; min-height: 0; }
+.three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.flex-col  { display: flex; flex-direction: column; gap: 14px; }
+
+/* CTRL */
+.ctrl { display: flex; align-items: center; gap: 10px; margin: 5px 0; }
+.ctrl label { font-size: 13px; font-weight: 700; color: var(--text); min-width: 80px; }
+.ctrl input[type=range] { flex: 1; accent-color: var(--accent); height: 4px; cursor: pointer; }
+.ctrl .val { font-family: var(--head); font-size: 12px; font-weight: 600; color: var(--accent); min-width: 52px; }
+
+/* BUTTONS */
+.btn { min-height: 32px; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; padding: 5px 12px; font-family: var(--body); transition: opacity .2s; }
+.btn:hover { opacity: .85; }
+.btn-primary { background: var(--accent); color: white; }
+.btn-ghost   { background: white; color: var(--text); border: 1px solid var(--border); }
+
+/* ══════════════════════════ SLIDE 1: TITLE ══════════════════════════ */
+#s1 { background: white; justify-content: center; align-items: flex-start; }
+#s1::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px; background: linear-gradient(90deg, var(--accent), var(--accent-l)); }
+
+/* ══════════════════════════ CLOSING ══════════════════════════ */
+#s12 { background: white; justify-content: center; align-items: center; }
+#s12::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px; background: linear-gradient(90deg, var(--accent), var(--accent-l)); }
+
+@media (max-width: 760px) {
+  #s10 { padding: 24px 20px 70px; overflow-y: auto; }
+  #s10 .s-title { font-size: 28px; margin-bottom: 12px; }
+  #s10 .two-col-r { grid-template-columns: 1fr !important; gap: 12px !important; flex: 0 0 auto; }
+  #s10 .card:first-child { min-height: 430px !important; }
+  #s10 .ctrl { display: grid; grid-template-columns: 86px minmax(0,1fr) 46px; gap: 7px !important; }
+  #s10 .ctrl label { min-width: 0 !important; }
+  #s10 .ctrl .val { min-width: 0 !important; }
+
+  #s10b { padding: 24px 20px 70px; overflow-y: auto; }
+  #s10b .s-title { font-size: 28px; margin-bottom: 12px; }
+  #s10b .two-col-l { grid-template-columns: 1fr !important; gap: 12px !important; flex: 0 0 auto; }
+  #s10b .step-body p { font-size: 16px; }
+  #s10b .eq-box { padding: 10px 14px; }
+  #s10b .card table { font-size: 15px !important; }
+  #s10b .note { font-size: 16px; }
+
+  #s11 { padding: 24px 20px 70px; overflow-y: auto; }
+  #s11 .s-title { font-size: 28px; margin-bottom: 12px; }
+  #s11 .two-col-r { grid-template-columns: 1fr !important; gap: 12px !important; flex: 0 0 auto; }
+  #s11 #simCv { min-height: 320px; }
+  #s11 .card { padding: 12px 14px !important; }
+  #s11 .ctrl { display: grid; grid-template-columns: 72px minmax(0,1fr) 54px; gap: 7px !important; }
+  #s11 .ctrl label { min-width: 0 !important; font-size: 14px !important; }
+  #s11 .ctrl .val { min-width: 0 !important; font-size: 13px !important; }
+  #s11 .btn { min-height: 38px !important; font-size: 13px !important; }
+  #s11 #simPlay { flex-basis: 100% !important; }
+  #s11 #simRTop,
+  #s11 #simRBot { flex-basis: calc(50% - 4px) !important; }
+
+  #s12slow { padding: 24px 20px 70px; overflow-y: auto; }
+  #s12slow .s-title { font-size: 28px; margin-bottom: 10px; }
+  #s12slow .two-col { grid-template-columns: 1fr !important; gap: 10px !important; flex: 0 0 auto; }
+  #s12slow #simCvLab, #s12slow #simCvSlow { min-height: 220px; }
+  #s12slow .ctrl { display: grid; grid-template-columns: 62px minmax(0,1fr) 54px; gap: 6px !important; }
+}
+</style>
+</head>
+<body>
+<div class="slide-container">
+
+<!-- ══════════════════════════════════════════
+     SLIDE 1 — TITLE
+══════════════════════════════════════════ -->
+<div class="slide" id="s1">
+  <svg style="position:absolute;right:-60px;top:0;bottom:0;height:100%;opacity:0.035;pointer-events:none;" viewBox="0 0 400 600" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="280" cy="180" r="180" stroke="#1d4ed8" stroke-width="80" fill="none"/>
+    <circle cx="240" cy="460" r="110" stroke="#1d4ed8" stroke-width="60" fill="none"/>
+  </svg>
+  <div style="position:absolute;top:28px;right:64px;display:flex;gap:7px;align-items:center;">
+    <div style="width:9px;height:9px;border-radius:50%;background:#dbeafe;"></div>
+    <div style="width:9px;height:9px;border-radius:50%;background:var(--accent-l);"></div>
+    <div style="width:9px;height:9px;border-radius:50%;background:var(--accent);"></div>
+  </div>
+  <div style="max-width:680px;margin:auto 0;">
+    <div style="font-family:var(--head);font-size:11px;font-weight:700;letter-spacing:3px;text-transform:uppercase;color:var(--accent);margin-bottom:18px;">Physics Presentation</div>
+    <div style="font-family:var(--head);font-size:clamp(52px,5.5vw,76px);font-weight:700;line-height:1.05;color:var(--text);margin-bottom:10px;">Kapitza<br>Pendulum</div>
+    <div style="font-size:26px;font-weight:300;color:var(--muted);margin-bottom:40px;">카피차 진자</div>
+    <div style="width:56px;height:3px;background:var(--accent);margin-bottom:36px;"></div>
+    <div style="display:flex;gap:32px;align-items:baseline;">
+      <div style="font-family:var(--head);font-size:18px;font-weight:700;color:var(--text);">손영우</div>
+      <div style="font-size:15px;color:var(--muted);">New Turn</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 2 — ANIMATION: Normal vs Kapitza
+══════════════════════════════════════════ -->
+<div class="slide" id="s2">
+  <div class="s-num">01 — Introduction</div>
+  <div class="s-title">일반 진자 vs. 카피차 진자</div>
+  <div class="two-col">
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <h3 style="color:var(--muted);">일반 진자 (Simple Pendulum)</h3>
+      <canvas id="normalCv" style="flex:1;width:100%;border-radius:8px;background:#f8fafc;min-height:0;"></canvas>
+      <div class="note" style="text-align:center;">
+        θ = 0 (아래) 가 <strong>안정 평형</strong><br>
+        θ = π (위) 는 불안정 평형
+      </div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;gap:10px;">
+      <h3>카피차 진자 (Kapitza Pendulum)</h3>
+      <canvas id="kapitzaCv" style="flex:1;width:100%;border-radius:8px;background:#f8fafc;min-height:0;"></canvas>
+      <div class="note" style="text-align:center;border-left:3px solid var(--accent);padding-left:14px;">
+        지지점이 <strong>고주파 수직 진동</strong> →<br>
+        θ = π (위) 도 <strong style="color:var(--accent);">안정 평형</strong>이 됨!
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 3 — PHYSICAL SETUP
+══════════════════════════════════════════ -->
+<div class="slide" id="s3">
+  <div class="s-num">02 — Setup</div>
+  <div class="s-title">물리적 설정</div>
+  <div class="two-col">
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:18px 20px;">
+      <div style="font-size:17px;font-weight:700;color:var(--muted);margin-bottom:8px;letter-spacing:1px;text-transform:uppercase;">자유물체도 (FBD)</div>
+      <svg viewBox="0 0 360 430" style="width:min(100%,390px);height:auto;" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="aR" markerWidth="9" markerHeight="9" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3z" fill="#dc2626"/></marker>
+          <marker id="aBlueBoth" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto-start-reverse"><path d="M1.5,1.5 L7,4 L1.5,6.5z" fill="#1d4ed8"/></marker>
+        </defs>
+
+        <!-- ── ceiling ── -->
+        <line x1="92" y1="38" x2="248" y2="38" stroke="#94a3b8" stroke-width="6" stroke-linecap="round"/>
+        <line x1="92"  y1="38" x2="76"  y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="118" y1="38" x2="102" y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="144" y1="38" x2="128" y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="170" y1="38" x2="154" y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="196" y1="38" x2="180" y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="222" y1="38" x2="206" y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+        <line x1="248" y1="38" x2="232" y2="64" stroke="#94a3b8" stroke-width="2.5"/>
+
+        <!-- ── y(t) double-headed arrow (left of pivot) ── -->
+        <line x1="62" y1="50" x2="62" y2="106" stroke="#1d4ed8" stroke-width="3.2"
+              marker-end="url(#aBlueBoth)" marker-start="url(#aBlueBoth)"/>
+        <text x="10" y="85" font-size="22" fill="#1d4ed8" font-style="italic" font-family="Georgia,serif">y(t)</text>
+
+        <!-- ── pivot circle ── -->
+        <!-- pivot at (170, 76) -->
+        <line x1="170" y1="38" x2="170" y2="76" stroke="#64748b" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="170" cy="76" r="11" fill="#3b82f6" stroke="white" stroke-width="3"/>
+
+        <!-- ── dashed vertical reference line ── -->
+        <line x1="170" y1="76" x2="170" y2="378"
+              stroke="#cbd5e1" stroke-width="2.5" stroke-dasharray="8,6"/>
+
+        <!-- ── rod ── -->
+        <!-- 30° from vertical: end = (170+230*sin30, 76+230*cos30) ≈ (285, 275) -->
+        <line x1="170" y1="76" x2="285" y2="275"
+              stroke="#1e293b" stroke-width="6.5" stroke-linecap="round"/>
+
+        <!-- ── angle arc: measured from downward vertical toward the rod ── -->
+        <path d="M170,150 C184,150 199,145 206,138"
+              fill="none" stroke="#0f172a" stroke-width="3.5" stroke-linecap="round"/>
+        <!-- θ label between arc and rod -->
+        <text x="190" y="169" font-size="25" fill="#0f172a" font-style="italic"
+              font-family="Georgia,serif">θ</text>
+
+        <!-- ── length label (midpoint of rod) ── -->
+        <!-- midpoint ≈ (228, 176), offset perpendicular to rod -->
+        <text x="242" y="177" font-size="26" fill="#475569" font-style="italic"
+              font-family="Georgia,serif">ℓ</text>
+
+        <!-- ── bob ── -->
+        <circle cx="285" cy="275" r="36" fill="#f59e0b" stroke="#1e293b" stroke-width="4"/>
+        <text x="274" y="283" font-size="24" fill="#1e293b" font-weight="bold"
+              font-family="sans-serif">m</text>
+
+        <!-- ── downward force arrow ── -->
+        <line x1="285" y1="311" x2="285" y2="374"
+              stroke="#dc2626" stroke-width="3.6" marker-end="url(#aR)"/>
+        <text x="285" y="407" font-size="22" fill="#dc2626" text-anchor="middle"
+              font-family="Georgia,serif">m(g + ÿ)</text>
+      </svg>
+    </div>
+    <div class="flex-col">
+      <div class="card">
+        <h3>변수 정의</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:15.5px;line-height:2.1;">
+          <tr><td style="font-style:italic;font-weight:700;color:var(--accent);width:36px;font-size:18px;">m</td><td style="color:var(--muted);">추의 질량</td></tr>
+          <tr><td style="font-style:italic;font-weight:700;color:var(--accent);font-size:18px;">ℓ</td><td style="color:var(--muted);">막대 길이</td></tr>
+          <tr><td style="font-style:italic;font-weight:700;color:var(--accent);font-size:18px;">θ</td><td style="color:var(--muted);">연직 방향으로부터의 각도</td></tr>
+          <tr><td style="font-style:italic;font-weight:700;color:var(--accent);font-size:18px;">A</td><td style="color:var(--muted);">진동 진폭</td></tr>
+          <tr><td style="font-style:italic;font-weight:700;color:var(--accent);font-size:18px;">ω</td><td style="color:var(--muted);">진동 각진동수</td></tr>
+        </table>
+      </div>
+      <div class="eq-box">
+        <div class="eq-label">지지점의 수직 변위</div>
+        <div>$$y(t) = A\sin\omega t$$</div>
+        <div style="margin-top:10px;">$$\ddot{y}(t) = -A\omega^2\sin\omega t$$</div>
+      </div>
+      <div class="note">
+        지지점이 수직으로 고주파 진동하면<br>
+        추에 작용하는 유효 중력이 <strong>$g + \ddot{y}$</strong>로 시간에 따라 변화한다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 4 — EQUATION OF MOTION
+══════════════════════════════════════════ -->
+<div class="slide" id="s4">
+  <div class="s-num">03 — Derivation</div>
+  <div class="s-title">운동방정식 유도</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <p>지지점이 가속될 때, 비관성 좌표계에서 추에 작용하는 유효 중력은 $g + \ddot{y}$이다.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <p>지지점을 기준으로 토크 방정식을 세우면:</p>
+        <div class="eq-box">
+          $$\tau = -\ell m(g + \ddot{y})\sin\theta = m\ell^2\ddot\theta$$
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <p>$\ddot{y} = -A\omega^2\sin\omega t$ 를 대입하고 $m\ell^2$으로 나누면:</p>
+        <div class="eq-box eq-red">
+          <div class="eq-label" style="color:var(--red);">운동방정식 (최종)</div>
+          $$\boxed{\,\ddot\theta = -\frac{1}{\ell}\!\left(g - A\omega^2\sin\omega t\right)\sin\theta\,}$$
+        </div>
+      </div>
+    </div>
+    <div class="note" style="margin-top:4px;">
+      💡 $A\omega^2\sin\omega t$ 항이 유효 중력을 시간에 따라 진동시킨다.
+      고주파 극한 $(\omega \to \infty)$에서 이 빠른 진동이 새로운 안정점을 만들어낸다.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 5 — SEPARATION OF MOTION
+══════════════════════════════════════════ -->
+<div class="slide" id="s5">
+  <div class="s-num">04 — Analysis</div>
+  <div class="s-title">운동 분리: 느린 성분 + 빠른 성분</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <p>각도를 <strong style="color:var(--accent);">느린 성분</strong> $\theta_s$와 <strong style="color:var(--red);">빠른 성분</strong> $\theta_f$로 분리한다:</p>
+        <div class="eq-box">
+          $$\theta = \theta_s + \theta_f, \qquad |\theta_f| \ll 1$$
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <p>$|\theta_f| \ll 1$ 이므로 1차 근사에서:</p>
+        <div class="eq-box">
+          $$\sin\theta = \sin(\theta_s + \theta_f) \simeq \sin\theta_s + \theta_f\cos\theta_s$$
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <p>운동방정식에 대입하여 전개하면:</p>
+        <div class="eq-box" style="font-size:0.9em;">
+          $$\ddot\theta_s + \ddot\theta_f = -\frac{g}{\ell}\sin\theta_s - \frac{g}{\ell}\theta_f\cos\theta_s + \frac{A\omega^2}{\ell}\sin\omega t\sin\theta_s + \frac{A\omega^2}{\ell}\theta_f\sin\omega t\cos\theta_s$$
+        </div>
+      </div>
+    </div>
+    <div class="note">
+      이 식을 <strong>느린 시간 척도</strong>와 <strong>빠른 시간 척도</strong>로 각각 분리하여 분석한다.
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 6 — FAST COMPONENT
+══════════════════════════════════════════ -->
+<div class="slide" id="s6">
+  <div class="s-num">05 — Analysis</div>
+  <div class="s-title">빠른 성분 풀기</div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <p>빠른 시간 척도에서 leading order 항만 취하면:</p>
+        <div class="eq-box">
+          $$\ddot\theta_f = \frac{A\omega^2}{\ell}\sin\omega t\cdot\sin\theta_s$$
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <p>한 주기 동안 $\theta_s \approx$ const 이므로, 양변을 두 번 적분하면:</p>
+        <div class="eq-box eq-green">
+          <div class="eq-label" style="color:var(--green);">빠른 성분의 해</div>
+          $$\boxed{\,\theta_f = -\frac{A}{\ell}\sin\omega t\cdot\sin\theta_s\,}$$
+        </div>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <p>빠른 성분의 진폭은 $|A\sin\theta_s / \ell|$ 이다. $A/\ell \ll 1$ 조건 하에서 $|\theta_f| \ll 1$ ✓</p>
+        <p>이는 초기 가정 $|\theta_f| \ll 1$ 과 자기 일관적으로 부합한다.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 7 — AVERAGING
+══════════════════════════════════════════ -->
+<div class="slide" id="s7">
+  <div class="s-num">06 — Analysis</div>
+  <div class="s-title">시간 평균화 (Time Averaging)</div>
+  <div class="two-col">
+    <div class="flex-col">
+      <div class="card">
+        <h3>시간 평균 정의</h3>
+        <div style="margin-top:8px;">$$\langle f \rangle = \frac{1}{T}\int_{t_0}^{t_0+T}\!f(t)\,dt, \quad T = \frac{2\pi}{\omega}$$</div>
+      </div>
+      <div class="card">
+        <h3>핵심 평균값</h3>
+        <div style="line-height:2.3;margin-top:6px;">
+          $$\langle\sin\omega t\rangle = 0$$
+          $$\langle\sin^2\omega t\rangle = \frac{1}{2}$$
+          $$\langle\theta_f\rangle = 0$$
+        </div>
+      </div>
+    </div>
+    <div class="flex-col">
+      <div class="eq-box">
+        <div class="eq-label">느린 성분의 평균 운동방정식</div>
+        <div style="font-size:0.93em;">$$\ddot\theta_s = -\frac{g}{\ell}\sin\theta_s + \left\langle\frac{A\omega^2}{\ell}\theta_f\sin\omega t\cos\theta_s\right\rangle$$</div>
+      </div>
+      <div class="step">
+        <div class="step-num" style="background:var(--green);">→</div>
+        <div class="step-body">
+          <p>$\theta_f = -\dfrac{A}{\ell}\sin\omega t\cdot\sin\theta_s$ 를 대입하고 평균을 취하면:</p>
+          <div class="eq-box eq-red">
+            <div class="eq-label" style="color:var(--red);">평균화된 운동방정식</div>
+            $$\boxed{\,\ddot\theta_s = -\frac{g}{\ell}\sin\theta_s - \frac{A^2\omega^2}{2\ell^2}\sin\theta_s\cos\theta_s\,}$$
+          </div>
+        </div>
+      </div>
+      <div class="note">
+        $\langle\sin^2\omega t\rangle = \frac{1}{2}$ 를 사용하여 빠른 진동 항이 소거된다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 8 — EFFECTIVE POTENTIAL
+══════════════════════════════════════════ -->
+<div class="slide" id="s8">
+  <div class="s-num">07 — Energy</div>
+  <div class="s-title">유효 퍼텐셜 (Effective Potential)</div>
+  <div class="two-col-l">
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <p>평균 운동방정식 양변에 $m\ell^2\dot\theta_s$ 를 곱하면 각 항이 전미분꼴로 변환된다:</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <p>각 항의 전미분 형태:</p>
+          <div style="font-size:15px;line-height:2.1;">
+            $$m\ell^2\ddot\theta_s\dot\theta_s = \frac{d}{dt}\!\left(\tfrac{1}{2}m\ell^2\dot\theta_s^2\right)$$
+            $$-mg\ell\dot\theta_s\sin\theta_s = \frac{d}{dt}\!\left(mg\ell\cos\theta_s\right)$$
+            $$-\frac{mA^2\omega^2}{2}\dot\theta_s\sin\theta_s\cos\theta_s = -\frac{d}{dt}\!\left(\frac{mA^2\omega^2}{4}\sin^2\theta_s\right)$$
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flex-col" style="justify-content:center;">
+      <div class="eq-box eq-purple">
+        <div class="eq-label" style="color:#7c3aed;">에너지 보존</div>
+        $$E = \underbrace{\tfrac{1}{2}m\ell^2\dot\theta_s^2}_{E_K} + V_{\rm eff}(\theta_s) = \mathrm{const}$$
+      </div>
+      <div class="hl-box">
+        <div class="sub">유효 퍼텐셜</div>
+        $$V_{\rm eff}(\theta_s) = -mg\ell\cos\theta_s + \frac{mA^2\omega^2}{4}\sin^2\theta_s$$
+      </div>
+      <div class="note">
+        두 번째 항이 진동에 의한 <strong>추가 퍼텐셜</strong>이다.<br>
+        이 항이 충분히 크면 $\theta_s = \pi$ 에 새로운 극소가 생긴다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 9 — STABILITY CONDITION
+══════════════════════════════════════════ -->
+<div class="slide" id="s9">
+  <div class="s-num">08 — Result</div>
+  <div class="s-title">안정 조건</div>
+  <div class="two-col">
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <div class="step-body">
+          <p>역진자 위치 $\theta_s = \pi$ 가 <strong>안정 평형</strong>이 되려면 $V_{\rm eff}$의 극솟값이어야 한다:</p>
+          <div class="eq-box">
+            $$\left.\frac{d^2 V_{\rm eff}}{d\theta_s^2}\right|_{\theta_s=\pi} > 0$$
+          </div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <div class="step-body">
+          <p>$V_{\rm eff}$의 2계 도함수를 계산하면:</p>
+          <div class="eq-box" style="font-size:14px;">
+            $$\frac{d^2 V_{\rm eff}}{d\theta_s^2} = mg\ell\cos\theta_s + \frac{mA^2\omega^2}{2}\cos 2\theta_s$$
+            <div style="margin-top:10px;">$$\left.\cdots\right|_{\theta_s=\pi} = -mg\ell + \frac{mA^2\omega^2}{2}$$</div>
+          </div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <div class="step-body">
+          <p>따라서 안정 조건:</p>
+          <div class="eq-box eq-red">
+            $$\frac{mA^2\omega^2}{2} > mg\ell \;\Longrightarrow\; A^2\omega^2 > 2g\ell$$
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="flex-col" style="justify-content:center;gap:18px;">
+      <div class="hl-box" style="padding:28px 24px;">
+        <div class="sub">무차원 안정 매개변수</div>
+        <div style="font-family:var(--head);font-size:28px;font-weight:800;margin:12px 0;">$$q = \frac{A^2\omega^2}{2g\ell}$$</div>
+        <div style="font-size:19px;margin-top:10px;font-weight:700;">q &gt; 1 &nbsp;→&nbsp; 역진자 안정 ✓</div>
+        <div style="font-size:17px;margin-top:6px;opacity:0.75;">q &lt; 1 &nbsp;→&nbsp; 역진자 불안정 ✗</div>
+      </div>
+      <div class="note">
+        💡 진폭 $A$ 또는 진동수 $\omega$를 충분히 크게 하면<br>
+        뒤집힌 진자가 안정화된다.<br>
+        이것이 카피차 진자의 핵심 물리이다.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 10 — V_EFF GRAPH (Interactive)
+══════════════════════════════════════════ -->
+<div class="slide" id="s10">
+  <div class="s-num">10 — Visualization</div>
+  <div class="s-title">유효 퍼텐셜 시각화</div>
+  <div class="two-col-r" style="align-items:stretch;">
+    <div class="card" style="display:flex;flex-direction:column;padding:14px;min-height:0;">
+      <div style="display:flex;gap:18px;font-size:15px;color:var(--muted);margin-bottom:8px;flex-wrap:wrap;">
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:3px;background:var(--accent);display:inline-block;border-radius:2px;"></span>$V_{\rm eff}$</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:2px;background:var(--green);border-top:2px dashed var(--green);display:inline-block;"></span>$V$ (중력만)</span>
+        <span style="display:flex;align-items:center;gap:6px;"><span style="width:18px;height:2px;background:var(--red);border-top:2px dotted var(--red);display:inline-block;"></span>진동 추가항</span>
+      </div>
+      <div style="flex:1;min-height:0;position:relative;">
+        <canvas id="veffCv" style="position:absolute;inset:0;width:100%;height:100%;"></canvas>
+      </div>
+    </div>
+    <div class="flex-col" style="justify-content:center;">
+      <div class="eq-box" style="font-size:13.5px;">
+        <div class="eq-label">유효 퍼텐셜</div>
+        $$V_{\rm eff} = -mg\ell\cos\theta + \frac{mA^2\omega^2}{4}\sin^2\theta$$
+      </div>
+      <div class="card">
+        <div class="ctrl">
+          <label style="min-width:72px;font-size:13px;">진동 세기 $A\omega$</label>
+          <input type="range" id="awSl" min="0" max="30" value="5" step="0.5"><input type="number" id="awNum" min="0" max="30" step="0.5" style="margin-left:4px;">
+          <span class="val" id="awV" style="display:none;">5.0</span>
+        </div>
+        <div class="ctrl" style="margin-top:12px;">
+          <label style="min-width:72px;font-size:13px;">길이 $\ell$</label>
+          <input type="range" id="lSl" min="0.25" max="5.0" value="1.0" step="0.05"><input type="number" id="lNum" min="0.25" max="5.0" step="0.05" style="margin-left:4px;">
+          <span class="val" id="lV" style="display:none;">1.00</span>
+        </div>
+      </div>
+      <div id="veffMsg" class="note" style="line-height:1.8;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 12 — SIMULATION (Interactive)
+══════════════════════════════════════════ -->
+<div class="slide" id="s11">
+  <div class="s-num">11 — Simulation</div>
+  <div class="s-title" style="margin-bottom:16px;">카피차 진자 시뮬레이션</div>
+  <div class="two-col-r" style="align-items:stretch;gap:16px;">
+    <div class="card" style="display:flex;flex-direction:column;padding:12px;min-height:0;">
+      <canvas id="simCv" style="flex:1;width:100%;border-radius:6px;background:#f8fafc;min-height:0;"></canvas>
+      <div style="display:flex;gap:20px;font-size:13px;color:var(--muted);margin-top:7px;font-family:monospace;">
+        <span id="simT">t = 0.00s</span>
+        <span id="simTh">θ = 0.0°</span>
+        <span style="opacity:.7;">θ̈ = −[(g − Aω²sin ωt)/ℓ] sinθ</span>
+      </div>
+    </div>
+    <div class="flex-col" style="gap:12px;">
+      <div class="card" style="padding:16px 18px;">
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+          <span id="qDot" style="width:12px;height:12px;border-radius:50%;background:var(--green);display:inline-block;flex-shrink:0;"></span>
+          <span id="qTxt" style="font-size:16px;font-weight:700;color:var(--text);">q &gt; 1: 역진자 안정</span>
+        </div>
+        <div id="qDisp" style="font-family:var(--head);font-size:24px;font-weight:800;color:var(--accent);">q = 1.23</div>
+        <div id="wRatio" style="font-size:14px;color:var(--muted);margin-top:3px;">ω / √(g/ℓ) = 15.6</div>
+      </div>
+      <div class="card" style="padding:16px 18px;">
+        <div class="ctrl" style="gap:8px;margin-bottom:10px;">
+          <label style="min-width:86px;font-size:15px;">길이 ℓ</label>
+          <input type="range" id="sL" min="0.25" max="5.0" step="0.01" value="0.8"><input type="number" id="sLNum" min="0.25" max="5.0" step="0.01" style="margin-left:4px;">
+          <span class="val" id="sLv" style="font-size:14px;min-width:62px;;display:none;">0.80m</span>
+        </div>
+        <div class="ctrl" style="gap:8px;margin-bottom:10px;">
+          <label style="min-width:86px;font-size:15px;">진폭 A</label>
+          <input type="range" id="sA" min="0" max="0.25" step="0.005" value="0.08"><input type="number" id="sANum" min="0" max="0.25" step="0.005" style="margin-left:4px;">
+          <span class="val" id="sAv" style="font-size:14px;min-width:62px;;display:none;">0.080m</span>
+        </div>
+        <div class="ctrl" style="gap:8px;margin-bottom:10px;">
+          <label style="min-width:86px;font-size:15px;">진동수 ω</label>
+          <input type="range" id="sW" min="5" max="500" step="1" value="55"><input type="number" id="sWNum" min="5" max="500" step="1" style="margin-left:4px;">
+          <span class="val" id="sWv" style="font-size:14px;min-width:62px;;display:none;">55 r/s</span>
+        </div>
+        <div class="ctrl" style="gap:8px;">
+          <label style="min-width:86px;font-size:15px;">각도 θ₀</label>
+          <input type="range" id="sTh" min="0" max="180" step="1" value="174"><input type="number" id="sThNum" min="0" max="180" step="1" style="margin-left:4px;">
+          <span class="val" id="sThv" style="font-size:14px;min-width:62px;;display:none;">174°</span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="simPlay" class="btn btn-primary" style="flex:1;font-size:15px;min-height:42px;">일시정지</button>
+        <button id="simRTop" class="btn btn-ghost" style="flex:1;font-size:14px;min-height:42px;">위쪽 초기화</button>
+        <button id="simRBot" class="btn btn-ghost" style="flex:1;font-size:14px;min-height:42px;">아래쪽 초기화</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 11 — INITIAL CONDITION CORRECTION
+══════════════════════════════════════════ -->
+<div class="slide" id="s10b">
+  <div class="s-num">09 — Correction</div>
+  <div class="s-title">유효 퍼텐셜 안정 범위: 실제와 다른 이유</div>
+  <div class="two-col" style="flex:1;min-height:0;align-items:stretch;">
+
+    <!-- 왼쪽: 문제 제기 + 원인 -->
+    <div class="flex-col" style="gap:14px;">
+
+      <div class="card" style="border-left:4px solid var(--red);">
+        <h3 style="color:var(--red);">⚠ 예상과 다른 시뮬레이션 결과</h3>
+        <p style="font-size:16px;color:var(--muted);line-height:1.7;">
+          $A\omega=8$, $\ell=1$에서 $V_{\rm eff}$ 극대점은 <strong>107.8°</strong>.<br>
+          이론대로라면 108° 이상이면 모두 안정해야 하지만,<br>
+          실제 시뮬레이션($\dot\theta_0=0$)에서는 <strong style="color:var(--red);">~155° 이상</strong>만 안정된다.
+        </p>
+      </div>
+
+      <div class="card">
+        <h3>원인: 초기 조건의 좌표 변환</h3>
+        <p style="font-size:15px;color:var(--muted);margin-bottom:10px;">$\theta$를 느린 성분 $\Theta$와 빠른 떨림 $\xi$로 분리:</p>
+        <div class="eq-box" style="margin-bottom:8px;">
+          $$\theta = \Theta + \xi, \qquad \xi \approx \frac{A}{\ell}\cos\omega t\,\sin\Theta$$
+        </div>
+        <p style="font-size:15px;color:var(--muted);margin-bottom:8px;">$t=0$에서 $\dot\theta_0 = 0$이면:</p>
+        <div class="eq-box eq-red">
+          $$\underbrace{\dot\Theta_0}_{\text{느린 성분}} + \underbrace{\dot\xi_0}_{= -\frac{A\omega}{\ell}\sin\Theta_0} = 0
+          \quad\Longrightarrow\quad
+          \dot\Theta_0 = +\frac{A\omega}{\ell}\sin\Theta_0 \neq 0$$
+        </div>
+        <p style="font-size:14px;color:var(--muted);margin-top:10px;line-height:1.6;">
+          실험실에서 진자가 정지해 있다는 건, 느린 운동과 빠른 떨림의 속도가 <strong>서로 상쇄</strong>되는 상태다.<br>
+          → 유효 퍼텐셜 좌표에서 보면 <strong>이미 초기 운동에너지가 존재</strong>한다.
+        </p>
+      </div>
+    </div>
+
+    <!-- 오른쪽: 보정 공식 + 결과 비교 -->
+    <div class="flex-col" style="gap:14px;">
+
+      <div class="hl-box" style="padding:20px 22px;">
+        <div class="sub">보정된 유효 에너지 (안정 조건)</div>
+        <div style="font-size:0.88em;margin-top:6px;">
+          $$E_{\rm eff} = \underbrace{\frac{1}{2}m(A\omega)^2\sin^2\Theta_0}_{\text{초기 KE 보정항}} + V_{\rm eff}(\Theta_0) \;<\; V_{\rm eff}(\theta^*)$$
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>수치 비교 ($A\omega=8,\ \ell=1,\ g=9.8$)</h3>
+        <table style="width:100%;border-collapse:collapse;font-size:16px;line-height:2.3;margin-top:6px;">
+          <thead>
+            <tr style="border-bottom:2px solid var(--border);">
+              <th style="text-align:left;color:var(--muted);font-weight:600;">분석 방법</th>
+              <th style="text-align:right;color:var(--muted);font-weight:600;">안정 경계</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid var(--border);">
+              <td style="color:var(--muted);">Naive — 초기 KE 무시</td>
+              <td style="font-family:var(--head);font-weight:800;color:var(--red);text-align:right;">107.8°</td>
+            </tr>
+            <tr style="border-bottom:1px solid var(--border);">
+              <td style="color:var(--text);font-weight:600;">보정된 이론</td>
+              <td style="font-family:var(--head);font-weight:800;color:var(--accent);text-align:right;">154.9°</td>
+            </tr>
+            <tr>
+              <td style="color:var(--muted);">RK4 시뮬레이션 ($\dot\theta_0=0$)</td>
+              <td style="font-family:var(--head);font-weight:800;color:var(--green);text-align:right;">~155° ✓</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card" style="border-left:4px solid var(--green);">
+        <h3 style="color:var(--green);">✓ 검증: 느린 성분 기준으로 정지시키면?</h3>
+        <p style="font-size:15px;color:var(--muted);line-height:1.7;">
+          초기 속도를 $\dot\theta_0 = -\frac{A\omega}{\ell}\sin\theta_0$ 로 주면<br>
+          ($\dot\Theta_0 = 0$이 되는 조건)<br>
+          안정 경계가 <strong>~108°로 수렴</strong>하여 Naive 이론과 일치한다.<br>
+          → 다음 슬라이드에서 직접 확인 가능
+        </p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 13 — SIDE-BY-SIDE COMPARISON
+══════════════════════════════════════════ -->
+<div class="slide" id="s12slow">
+  <div class="s-num">12 — Comparison</div>
+  <div class="s-title" style="margin-bottom:12px;">초기 조건 비교: 두 시뮬레이션</div>
+
+  <!-- 공통 파라미터 컨트롤 -->
+  <div class="card" style="padding:10px 18px;margin-bottom:10px;display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
+    <div class="ctrl" style="flex:1;min-width:180px;gap:8px;">
+      <label style="font-size:13px;min-width:62px;">각도 θ₀</label>
+      <input type="range" id="sThCmp" min="108" max="180" step="1" value="130"><input type="number" id="sThCmpNum" min="108" max="180" step="1" style="margin-left:4px;">
+      <span class="val" id="sThCmpV" style="font-size:13px;min-width:40px;;display:none;">130°</span>
+    </div>
+    <div class="ctrl" style="flex:1;min-width:180px;gap:8px;">
+      <label style="font-size:13px;min-width:62px;">진폭 A</label>
+      <input type="range" id="sACmp" min="0.01" max="0.25" step="0.005" value="0.08"><input type="number" id="sACmpNum" min="0.01" max="0.25" step="0.005" style="margin-left:4px;">
+      <span class="val" id="sACmpV" style="font-size:13px;min-width:54px;;display:none;">0.080m</span>
+    </div>
+    <div class="ctrl" style="flex:1;min-width:180px;gap:8px;">
+      <label style="font-size:13px;min-width:62px;">진동수 ω</label>
+      <input type="range" id="sWCmp" min="5" max="500" step="1" value="55"><input type="number" id="sWCmpNum" min="5" max="500" step="1" style="margin-left:4px;">
+      <span class="val" id="sWCmpV" style="font-size:13px;min-width:54px;;display:none;">55 r/s</span>
+    </div>
+    <div style="font-family:var(--head);font-size:13px;color:var(--accent);font-weight:700;white-space:nowrap;">
+      <span id="awCmpDisp">Aω = 4.40</span> &nbsp;|&nbsp; <span id="qCmpDisp">q = 1.23</span>
+    </div>
+    <button id="cmpReset" class="btn btn-primary" style="font-size:13px;min-height:32px;padding:4px 14px;">재시작</button>
+  </div>
+
+  <!-- 두 시뮬레이션 나란히 -->
+  <div class="two-col" style="flex:1;min-height:0;gap:12px;">
+
+    <!-- 왼쪽: 실험실 정지 (기존) -->
+    <div style="display:flex;flex-direction:column;gap:6px;min-height:0;">
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:white;border:1px solid var(--border);border-radius:8px;">
+        <div style="width:14px;height:14px;border-radius:50%;background:#1d4ed8;flex-shrink:0;"></div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--text);">실험실 기준 정지</div>
+          <div style="font-size:12px;color:var(--muted);">$\dot\theta_0 = 0$ &nbsp;→&nbsp; $\dot\Theta_0 = +\frac{A\omega}{\ell}\sin\theta_0 \neq 0$</div>
+        </div>
+        <div id="labStableTag" style="margin-left:auto;font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;background:#fef2f2;color:var(--red);">불안정 예상</div>
+      </div>
+      <div class="card" style="flex:1;padding:8px;min-height:0;display:flex;flex-direction:column;">
+        <canvas id="simCvLab" style="flex:1;width:100%;border-radius:4px;background:#f8fafc;"></canvas>
+        <div style="display:flex;gap:12px;font-size:12px;color:var(--muted);margin-top:5px;font-family:monospace;">
+          <span id="simTLab">t = 0.00s</span>
+          <span id="simThLab">θ = 0.0°</span>
+          <span id="simStatusLab" style="margin-left:auto;font-weight:700;color:var(--red);">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 오른쪽: 느린 성분 정지 (보정) -->
+    <div style="display:flex;flex-direction:column;gap:6px;min-height:0;">
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 12px;background:white;border:1px solid var(--border);border-radius:8px;">
+        <div style="width:14px;height:14px;border-radius:50%;background:#059669;flex-shrink:0;"></div>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:var(--text);">느린 성분 기준 정지</div>
+          <div style="font-size:12px;color:var(--muted);">$\dot\Theta_0 = 0$ &nbsp;→&nbsp; $\dot\theta_0 = -\frac{A\omega}{\ell}\sin\theta_0$</div>
+        </div>
+        <div id="slowStableTag" style="margin-left:auto;font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;background:#ecfdf5;color:var(--green);">안정 예상</div>
+      </div>
+      <div class="card" style="flex:1;padding:8px;min-height:0;display:flex;flex-direction:column;">
+        <canvas id="simCvSlow" style="flex:1;width:100%;border-radius:4px;background:#f8fafc;"></canvas>
+        <div style="display:flex;gap:12px;font-size:12px;color:var(--muted);margin-top:5px;font-family:monospace;">
+          <span id="simTSlow">t = 0.00s</span>
+          <span id="simThSlow">θ = 0.0°</span>
+          <span id="simStatusSlow" style="margin-left:auto;font-weight:700;color:var(--green);">—</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════
+     SLIDE 14 — CLOSING
+══════════════════════════════════════════ -->
+<div class="slide" id="s12">
+  <div style="max-width:820px;width:100%;text-align:center;">
+    <div style="font-family:var(--head);font-size:clamp(48px,5.5vw,68px);font-weight:700;color:var(--text);margin-bottom:14px;">감사합니다</div>
+    <div style="font-size:20px;color:var(--muted);margin-bottom:36px;">Thank you for your attention</div>
+    <div style="width:56px;height:3px;background:var(--accent);margin:0 auto 36px;"></div>
+    <div style="font-size:16px;color:var(--muted);">손영우 &nbsp;·&nbsp; New Turn</div>
+  </div>
+</div>
+
+</div><!-- .slide-container -->
+
+<div class="nav">
+  <button class="nav-btn" id="prevBtn">&#8592;</button>
+  <span class="counter" id="counter">1 / 14</span>
+  <button class="nav-btn" id="nextBtn">&#8594;</button>
+</div>
+<div class="progress"><div class="progress-fill" id="pFill"></div></div>
+
+<script>
+// ═══════════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════════
+const slides = document.querySelectorAll('.slide');
+const N_SLIDES = slides.length;
+let cur = 0;
+
+function goTo(n) {
+  const prev = cur;
+  cur = Math.max(0, Math.min(n, N_SLIDES - 1));
+  if (prev === cur) return;
+  slides[prev].classList.remove('active');
+  slides[prev].classList.add('exit');
+  setTimeout(() => slides[prev].classList.remove('exit'), 420);
+  slides[cur].classList.add('active');
+  document.getElementById('counter').textContent = `${cur + 1} / ${N_SLIDES}`;
+  document.getElementById('pFill').style.width = `${(cur + 1) / N_SLIDES * 100}%`;
+  onEnter(cur);
+  if (window.MathJax && MathJax.typesetPromise) MathJax.typesetPromise([slides[cur]]);
+}
+
+document.getElementById('prevBtn').addEventListener('click', () => goTo(cur - 1));
+document.getElementById('nextBtn').addEventListener('click', () => goTo(cur + 1));
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') goTo(cur + 1);
+  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')   goTo(cur - 1);
+});
+
+// ═══════════════════════════════════════════════
+// SLIDE 2: ANIMATION
+// ═══════════════════════════════════════════════
+let animOn = false, animRAF = null;
+let normTheta = Math.PI / 3, normVel = 0;
+let kapTheta = Math.PI + 0.05, kapVel = 0, kapT = 0;
+const G = 9.81;
+
+function startAnim() {
+  if (animOn) return;
+  animOn = true;
+  const nCv = document.getElementById('normalCv');
+  const kCv = document.getElementById('kapitzaCv');
+  const nCtx = nCv.getContext('2d');
+  const kCtx = kCv.getContext('2d');
+  const DPR = Math.max(1, window.devicePixelRatio || 1);
+
+  function fit(cv) {
+    const r = cv.getBoundingClientRect();
+    const w = Math.floor(r.width), h = Math.floor(r.height);
+    if (cv.width !== w*DPR || cv.height !== h*DPR) {
+      cv.width = w*DPR; cv.height = h*DPR;
+      cv.getContext('2d').setTransform(DPR,0,0,DPR,0,0);
+    }
+    return { w, h };
+  }
+
+  function drawPend(ctx, cx, py, L, theta, pivCol, bobCol) {
+    const bx = cx + L * Math.sin(theta);
+    const by = py + L * Math.cos(theta);
+    ctx.strokeStyle = '#334155'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(cx,py); ctx.lineTo(bx,by); ctx.stroke();
+    ctx.fillStyle = pivCol; ctx.beginPath(); ctx.arc(cx,py,7,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle = bobCol; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(bx,by,16,0,Math.PI*2); ctx.fill(); ctx.stroke();
+  }
+
+  function tick() {
+    if (!animOn) return;
+    // normal pendulum – simple RK4
+    const dt = 0.016;
+    const aK = (th) => -(G/1.0)*Math.sin(th);
+    const k1v=aK(normTheta), k1t=normVel;
+    const k2v=aK(normTheta+k1t*dt/2), k2t=normVel+k1v*dt/2;
+    const k3v=aK(normTheta+k2t*dt/2), k3t=normVel+k2v*dt/2;
+    const k4v=aK(normTheta+k3t*dt), k4t=normVel+k3v*dt;
+    normTheta += dt/6*(k1t+2*k2t+2*k3t+k4t);
+    normVel   += dt/6*(k1v+2*k2v+2*k3v+k4v);
+
+    // Kapitza – RK4
+    const kA=0.08, kW=55, kL=0.8;
+    const steps = 4;
+    const kdt = dt/steps;
+    for (let i=0;i<steps;i++){
+      const aKap = (th,t) => -((G - kA*kW*kW*Math.sin(kW*t))/kL)*Math.sin(th);
+      const t0=kapT,th0=kapTheta,v0=kapVel;
+      const p1v=aKap(th0,t0),p1t=v0;
+      const p2v=aKap(th0+p1t*kdt/2,t0+kdt/2),p2t=v0+p1v*kdt/2;
+      const p3v=aKap(th0+p2t*kdt/2,t0+kdt/2),p3t=v0+p2v*kdt/2;
+      const p4v=aKap(th0+p3t*kdt,t0+kdt),p4t=v0+p3v*kdt;
+      kapTheta+=kdt/6*(p1t+2*p2t+2*p3t+p4t);
+      kapVel  +=kdt/6*(p1v+2*p2v+2*p3v+p4v);
+      kapT+=kdt;
+    }
+
+    // draw normal
+    const {w:nW,h:nH} = fit(nCv);
+    nCtx.clearRect(0,0,nW,nH); nCtx.fillStyle='#f8fafc'; nCtx.fillRect(0,0,nW,nH);
+    nCtx.setLineDash([5,5]); nCtx.strokeStyle='#cbd5e1'; nCtx.lineWidth=1.5;
+    nCtx.beginPath(); nCtx.moveTo(nW/2,nH*.18); nCtx.lineTo(nW/2,nH*.92); nCtx.stroke();
+    nCtx.setLineDash([]);
+    const nL = Math.min(nW,nH)*0.34;
+    drawPend(nCtx, nW/2, nH*0.24, nL, normTheta, '#94a3b8', '#f59e0b');
+
+    // draw Kapitza
+    const {w:kW_,h:kH} = fit(kCv);
+    kCtx.clearRect(0,0,kW_,kH); kCtx.fillStyle='#f8fafc'; kCtx.fillRect(0,0,kW_,kH);
+    const meter = Math.min(kW_*0.3/Math.max(kL,0.2), kH*0.35/Math.max(kL+kA,0.3));
+    const kBaseY = kH*0.48;
+    const kPivY = kBaseY - kA*meter*Math.sin(kW*kapT);
+    kCtx.strokeStyle='#94a3b8'; kCtx.lineWidth=7; kCtx.lineCap='round';
+    kCtx.beginPath(); kCtx.moveTo(kW_/2-46,kPivY); kCtx.lineTo(kW_/2+46,kPivY); kCtx.stroke();
+    kCtx.setLineDash([5,5]); kCtx.strokeStyle='#cbd5e1'; kCtx.lineWidth=1.5;
+    kCtx.beginPath(); kCtx.moveTo(kW_/2,kH*.08); kCtx.lineTo(kW_/2,kH*.92); kCtx.stroke();
+    kCtx.setLineDash([]);
+    drawPend(kCtx, kW_/2, kPivY, kL*meter, kapTheta, '#f59e0b', '#1d4ed8');
+
+    animRAF = requestAnimationFrame(tick);
+  }
+  animRAF = requestAnimationFrame(tick);
+}
+
+function stopAnim() {
+  animOn = false;
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+}
+
+// ═══════════════════════════════════════════════
+// SLIDE 10: V_EFF CHART
+// ═══════════════════════════════════════════════
+let vChart = null;
+
+function initVeff() {
+  if (vChart) return;
+  const canvas = document.getElementById('veffCv');
+  const ctx = canvas.getContext('2d');
+  const m=1,g=9.81,l=+document.getElementById('lSl').value, N=300;
+  const ths = Array.from({length:N},(_,i)=>-Math.PI+i*2*Math.PI/(N-1));
+  const Vg = ths.map(t=>-m*g*l*Math.cos(t));
+
+  // Plugin: draw dots + θ labels at extrema on V_eff curve
+  const extremaPlugin = {
+    id: 'extrema',
+    afterDraw(chart) {
+      const veff = chart.data.datasets[0].data;
+      if (!veff || veff.length === 0) return;
+      const {ctx: c, chartArea: ca, scales} = chart;
+      const N2 = veff.length;
+      const pts = [
+        {idx: 0,            theta: '−π', anchor: 'bottom'},
+        {idx: Math.round(N2/2), theta: '0',  anchor: 'bottom'},
+        {idx: N2-1,         theta: '+π', anchor: 'bottom'},
+      ];
+      pts.forEach(({idx, theta}) => {
+        const val = veff[idx];
+        if (val == null) return;
+        // x pixel: use the label string
+        const lbl = ths[idx].toFixed(3);
+        const xPx = scales.x.getPixelForValue(lbl);
+        const yPx = scales.y.getPixelForValue(val);
+        if (xPx < ca.left || xPx > ca.right) return;
+        c.save();
+        // vertical dashed guideline
+        c.setLineDash([5,4]);
+        c.strokeStyle = 'rgba(100,116,139,0.35)';
+        c.lineWidth = 1.5;
+        c.beginPath(); c.moveTo(xPx, ca.top); c.lineTo(xPx, ca.bottom); c.stroke();
+        c.setLineDash([]);
+        // dot on curve
+        c.fillStyle = '#1d4ed8';
+        c.beginPath(); c.arc(xPx, yPx, 5.5, 0, Math.PI*2); c.fill();
+        c.strokeStyle = 'white'; c.lineWidth = 1.5;
+        c.beginPath(); c.arc(xPx, yPx, 5.5, 0, Math.PI*2); c.stroke();
+        // θ label above or below dot
+        const above = yPx > ca.top + 36;
+        const labelY = above ? yPx - 12 : yPx + 22;
+        c.fillStyle = '#0f172a';
+        c.font = 'bold 13px "Space Grotesk", sans-serif';
+        c.textAlign = 'center';
+        c.fillText(`θ=${theta}`, xPx, labelY);
+        // value label
+        c.fillStyle = '#64748b';
+        c.font = '11px sans-serif';
+        c.fillText(val.toFixed(1)+'J', xPx, above ? labelY - 14 : labelY + 14);
+        c.restore();
+      });
+
+      const aw = Number(document.getElementById('awSl').value);
+      const g = 9.81, l = Number(document.getElementById('lSl').value);
+      const q = aw * aw / (2 * g * l);
+      if (q <= 1) return;
+
+      const thetaMax = Math.acos(-1 / q);
+      const vmax = -g * l * Math.cos(thetaMax) + aw * aw / 4 * Math.sin(thetaMax) ** 2;
+      const xMax = ca.left + (thetaMax + Math.PI) / (2 * Math.PI) * (ca.right - ca.left);
+      const yMax = scales.y.getPixelForValue(vmax);
+      if (xMax < ca.left || xMax > ca.right || yMax < ca.top || yMax > ca.bottom) return;
+
+      c.save();
+      c.setLineDash([4,4]);
+      c.strokeStyle = 'rgba(220,38,38,0.45)';
+      c.lineWidth = 1.5;
+      c.beginPath(); c.moveTo(xMax, yMax); c.lineTo(xMax, ca.bottom); c.stroke();
+      c.setLineDash([]);
+
+      c.fillStyle = '#dc2626';
+      c.beginPath(); c.arc(xMax, yMax, 6, 0, Math.PI*2); c.fill();
+      c.strokeStyle = 'white'; c.lineWidth = 2;
+      c.beginPath(); c.arc(xMax, yMax, 6, 0, Math.PI*2); c.stroke();
+
+      const thetaDeg = thetaMax * 180 / Math.PI;
+      const thetaLabel = thetaDeg < 179.5 ? `${thetaDeg.toFixed(1)}°` : '180°';
+      const labelX = Math.min(xMax + 58, ca.right - 54);
+      const labelY = Math.max(yMax - 22, ca.top + 26);
+      c.fillStyle = 'rgba(255,255,255,0.92)';
+      c.strokeStyle = 'rgba(220,38,38,0.45)';
+      c.lineWidth = 1;
+      c.beginPath();
+      c.roundRect(labelX - 52, labelY - 18, 104, 34, 6);
+      c.fill(); c.stroke();
+
+      c.fillStyle = '#991b1b';
+      c.font = 'bold 12px "Noto Sans KR", sans-serif';
+      c.textAlign = 'center';
+      c.fillText('극대점', labelX, labelY - 3);
+      c.font = 'bold 12px "Space Grotesk", sans-serif';
+      c.fillText(`θ=${thetaLabel}`, labelX, labelY + 12);
+      c.restore();
+    }
+  };
+
+  vChart = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels: ths.map(t=>t.toFixed(3)),
+      datasets:[
+        {data:[],borderColor:'#1d4ed8',borderWidth:3,pointRadius:0,fill:false,tension:.3},
+        {data:Vg,borderColor:'#059669',borderWidth:2,borderDash:[6,4],pointRadius:0,fill:false,tension:.3},
+        {data:[],borderColor:'#dc2626',borderWidth:2,borderDash:[3,3],pointRadius:0,fill:false,tension:.3},
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:100},
+      plugins:{legend:{display:false},tooltip:{enabled:false}},
+      scales:{
+        x:{
+          title:{display:true,text:'θ (rad)',color:'#64748b',font:{size:14}},
+          ticks:{maxTicksLimit:7,callback:(v,i)=>({0:'−π',75:'−π/2',149:'0',224:'π/2',299:'π'})[i]??'',color:'#64748b',font:{size:13}},
+          grid:{color:'rgba(0,0,0,0.05)'}
+        },
+        y:{min:-13,max:35,
+          title:{display:true,text:'에너지 (J)',color:'#64748b',font:{size:14}},
+          ticks:{color:'#64748b',font:{size:13}},
+          grid:{color:'rgba(0,0,0,0.05)'}
+        }
+      }
+    },
+    plugins:[extremaPlugin]
+  });
+  updateVeff(5);
+}
+
+function updateVeff(aw) {
+  document.getElementById('awV').textContent = aw.toFixed(1);
+  if(document.getElementById('awNum')) document.getElementById('awNum').value = aw;
+  const m=1,g=9.81,l=+document.getElementById('lSl').value,N=300;
+  document.getElementById('lV').textContent = l.toFixed(2);
+  if(document.getElementById('lNum')) document.getElementById('lNum').value = l;
+  const ths = Array.from({length:N},(_,i)=>-Math.PI+i*2*Math.PI/(N-1));
+  const Vg = ths.map(t=>-m*g*l*Math.cos(t));
+  const extra = ths.map(t=>m*aw*aw/4*Math.sin(t)**2);
+  const veff  = ths.map((t,i)=>-m*g*l*Math.cos(t)+extra[i]);
+  vChart.data.datasets[0].data = veff;
+  vChart.data.datasets[1].data = Vg;
+  vChart.data.datasets[2].data = extra;
+  const allEnergy = [...veff, ...Vg, ...extra];
+  const yMin = Math.min(...allEnergy);
+  const yMax = Math.max(...allEnergy);
+  const yPad = Math.max(2, (yMax - yMin) * 0.08);
+  vChart.options.scales.y.min = Math.floor((yMin - yPad) / 5) * 5;
+  vChart.options.scales.y.max = Math.ceil((yMax + yPad) / 5) * 5;
+  vChart.update('none');
+  const q = (aw*aw/(2*g*l)).toFixed(2);
+  const stable = aw*aw > 2*g*l;
+  document.getElementById('veffMsg').innerHTML =
+    `<b>A²ω²/2gℓ = ${q}</b> &nbsp;→&nbsp; θ=π 는 <span style="color:${stable?'#059669':'#dc2626'};font-weight:700;">${stable?'안정 (극소) ✓':'불안정 (극대) ✗'}</span><br><span style="font-size:12px;">슬라이더를 올리면 파란 곡선의 꼭대기가 <b>우물로 뒤집혀요.</b></span>`;
+}
+
+// awSl, lSl events handled by syncPairs above
+
+// ═══════════════════════════════════════════════
+// SLIDE 11: SIMULATION
+// ═══════════════════════════════════════════════
+let simOn=false, simRAF2=null;
+let simSt = {t:0, theta:174*Math.PI/180, vel:0, paused:false, trace:[]};
+
+function sP(){
+  return { l:+document.getElementById('sL').value, A:+document.getElementById('sA').value, omega:+document.getElementById('sW').value };
+}
+function sAccel(t,th,p){ return -((G - p.A*p.omega*p.omega*Math.sin(p.omega*t))/p.l)*Math.sin(th); }
+function sRK4(dt,p){
+  const t0=simSt.t,th0=simSt.theta,v0=simSt.vel;
+  const k1v=sAccel(t0,th0,p),k1t=v0;
+  const k2v=sAccel(t0+dt/2,th0+k1t*dt/2,p),k2t=v0+k1v*dt/2;
+  const k3v=sAccel(t0+dt/2,th0+k2t*dt/2,p),k3t=v0+k2v*dt/2;
+  const k4v=sAccel(t0+dt,th0+k3t*dt,p),k4t=v0+k3v*dt;
+  simSt.theta+=dt/6*(k1t+2*k2t+2*k3t+k4t);
+  simSt.vel  +=dt/6*(k1v+2*k2v+2*k3v+k4v);
+  simSt.t+=dt;
+  if(Math.abs(simSt.theta)>Math.PI*32) simSt.theta=((simSt.theta+Math.PI)%(2*Math.PI))-Math.PI;
+}
+function updateSimHUD(){
+  const p=sP();
+  const q=p.A*p.A*p.omega*p.omega/(2*G*p.l);
+  const ratio=p.omega/Math.sqrt(G/p.l);
+  document.getElementById('sLv').textContent=p.l.toFixed(2)+'m';
+  document.getElementById('sAv').textContent=p.A.toFixed(3)+'m';
+  document.getElementById('sWv').textContent=p.omega.toFixed(0)+' r/s';
+  document.getElementById('sThv').textContent=document.getElementById('sTh').value+'°';
+  if(document.getElementById('sLNum'))  document.getElementById('sLNum').value  = p.l;
+  if(document.getElementById('sANum'))  document.getElementById('sANum').value  = p.A;
+  if(document.getElementById('sWNum'))  document.getElementById('sWNum').value  = p.omega;
+  if(document.getElementById('sThNum')) document.getElementById('sThNum').value = document.getElementById('sTh').value;
+  document.getElementById('qDisp').textContent=`q = ${q.toFixed(2)}`;
+  document.getElementById('wRatio').textContent=`ω / √(g/ℓ) = ${ratio.toFixed(1)}`;
+  const ok=q>1;
+  document.getElementById('qDot').style.background=ok?'#059669':'#dc2626';
+  document.getElementById('qTxt').textContent=ok?'q > 1: 역진자 안정':'q < 1: 역진자 불안정';
+}
+function startSim(){
+  if(simOn) return; simOn=true;
+  const cv=document.getElementById('simCv');
+  const ctx=cv.getContext('2d');
+  const DPR=Math.max(1,window.devicePixelRatio||1);
+  let last=performance.now();
+  function loop(now){
+    if(!simOn) return;
+    const r=cv.getBoundingClientRect();
+    const W=Math.floor(r.width),H=Math.floor(r.height);
+    if(cv.width!==W*DPR||cv.height!==H*DPR){
+      cv.width=W*DPR; cv.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+    }
+    const dtW=Math.min(0.035,(now-last)/1000); last=now;
+    const p=sP();
+    if(!simSt.paused){
+      const phDt=dtW*0.55;
+      const ms=Math.min(1/650,(2*Math.PI/Math.max(p.omega,1))/42);
+      let rem=phDt; while(rem>0){const s=Math.min(ms,rem); sRK4(s,p); rem-=s;}
+    }
+    // draw
+    ctx.clearRect(0,0,W,H); ctx.fillStyle='#f8fafc'; ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='rgba(0,0,0,0.04)'; ctx.lineWidth=1;
+    for(let y=36;y<H-16;y+=28){ctx.beginPath();ctx.moveTo(18,y);ctx.lineTo(W-18,y);ctx.stroke();}
+    const meter=Math.min(W*0.28/Math.max(p.l,0.2),H*0.32/Math.max(p.l+p.A,0.3));
+    const px=W/2, baseY=H*0.52;
+    const py=baseY-p.A*meter*Math.sin(p.omega*simSt.t);
+    const lPx=p.l*meter;
+    const bx=px+lPx*Math.sin(simSt.theta);
+    const by=py+lPx*Math.cos(simSt.theta);
+    // platform
+    ctx.strokeStyle='#94a3b8'; ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(px-55,py); ctx.lineTo(px+55,py); ctx.stroke();
+    // dashed line
+    ctx.setLineDash([5,6]); ctx.strokeStyle='#cbd5e1'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(px,baseY-28); ctx.lineTo(px,H-16); ctx.stroke();
+    ctx.setLineDash([]);
+    // trace
+    simSt.trace.push({x:bx,y:by});
+    if(simSt.trace.length>200) simSt.trace.shift();
+    if(simSt.trace.length>2){
+      ctx.strokeStyle='rgba(59,130,246,.32)'; ctx.lineWidth=2;
+      ctx.beginPath();
+      simSt.trace.forEach((pt,i)=>{ if(i===0) ctx.moveTo(pt.x,pt.y); else ctx.lineTo(pt.x,pt.y); });
+      ctx.stroke();
+    }
+    // rod
+    ctx.strokeStyle='#1e293b'; ctx.lineWidth=4; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(bx,by); ctx.stroke();
+    // pivot
+    ctx.fillStyle='#f59e0b'; ctx.beginPath(); ctx.arc(px,py,8,0,Math.PI*2); ctx.fill();
+    // bob
+    ctx.fillStyle='#1d4ed8'; ctx.strokeStyle='#1e293b'; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(bx,by,16,0,Math.PI*2); ctx.fill(); ctx.stroke();
+    document.getElementById('simT').textContent=`t = ${simSt.t.toFixed(2)}s`;
+    document.getElementById('simTh').textContent=`θ = ${(simSt.theta*180/Math.PI).toFixed(1)}°`;
+    simRAF2=requestAnimationFrame(loop);
+  }
+  simRAF2=requestAnimationFrame(loop);
+}
+function stopSim(){
+  simOn=false; if(simRAF2){cancelAnimationFrame(simRAF2);simRAF2=null;}
+}
+function resetSim(deg){
+  simSt={t:0,theta:deg*Math.PI/180,vel:0,paused:simSt.paused,trace:[]};
+  document.getElementById('sTh').value=String(Math.round(deg));
+  updateSimHUD();
+}
+// sL, sA, sW, sTh events handled by syncPairs above
+document.getElementById('simPlay').addEventListener('click',()=>{
+  simSt.paused=!simSt.paused;
+  document.getElementById('simPlay').textContent=simSt.paused?'재생':'일시정지';
+});
+document.getElementById('simRTop').addEventListener('click',()=>resetSim(174));
+document.getElementById('simRBot').addEventListener('click',()=>resetSim(8));
+
+// ═══════════════════════════════════════════════
+// SLIDE 13: SIDE-BY-SIDE COMPARISON
+// ═══════════════════════════════════════════════
+let cmpOn = false, cmpRAF = null;
+const CMP_L = 0.8;
+let cmpSt = {
+  lab:  {t:0, theta:130*Math.PI/180, vel:0, trace:[], stable:null, maxDev:0},
+  slow: {t:0, theta:130*Math.PI/180, vel:0, trace:[], stable:null, maxDev:0}
+};
+
+function getCmpParams() {
+  return {
+    l: CMP_L,
+    A: +document.getElementById('sACmp').value,
+    omega: +document.getElementById('sWCmp').value,
+    theta0: +document.getElementById('sThCmp').value * Math.PI / 180
+  };
+}
+
+function cmpAccel(t, th, p) {
+  return -((G - p.A * p.omega * p.omega * Math.sin(p.omega * t)) / p.l) * Math.sin(th);
+}
+
+function cmpRK4step(st, dt, p) {
+  const t0=st.t, th0=st.theta, v0=st.vel;
+  const k1v=cmpAccel(t0,th0,p),       k1t=v0;
+  const k2v=cmpAccel(t0+dt/2,th0+k1t*dt/2,p), k2t=v0+k1v*dt/2;
+  const k3v=cmpAccel(t0+dt/2,th0+k2t*dt/2,p), k3t=v0+k2v*dt/2;
+  const k4v=cmpAccel(t0+dt,  th0+k3t*dt,  p), k4t=v0+k3v*dt;
+  st.theta += dt/6*(k1t+2*k2t+2*k3t+k4t);
+  st.vel   += dt/6*(k1v+2*k2v+2*k3v+k4v);
+  st.t     += dt;
+}
+
+function updateCmpHUD() {
+  const p = getCmpParams();
+  const aw = p.A * p.omega;
+  const q  = aw * aw / (2 * G * p.l);
+  document.getElementById('sThCmpV').textContent  = document.getElementById('sThCmp').value + '°';
+  document.getElementById('sACmpV').textContent   = p.A.toFixed(3) + 'm';
+  document.getElementById('sWCmpV').textContent   = p.omega.toFixed(0) + ' r/s';
+  if(document.getElementById('sThCmpNum')) document.getElementById('sThCmpNum').value = document.getElementById('sThCmp').value;
+  if(document.getElementById('sACmpNum'))  document.getElementById('sACmpNum').value  = p.A;
+  if(document.getElementById('sWCmpNum'))  document.getElementById('sWCmpNum').value  = p.omega;
+  document.getElementById('awCmpDisp').textContent = `Aω = ${aw.toFixed(2)}`;
+  document.getElementById('qCmpDisp').textContent  = `q = ${q.toFixed(2)}`;
+
+  // 이론 안정 경계 계산
+  const thetaStar = Math.acos(-2*G*p.l/(aw*aw));  // naive 극대점
+  const th0 = p.theta0;
+
+  // naive: Veff(th0) < Veff(thetaStar)?
+  const Veff = (th) => -G*p.l*Math.cos(th) + aw*aw/(4*p.l)*Math.sin(th)**2;
+  const naiveStable = Veff(th0) < Veff(thetaStar);
+
+  // corrected: E_eff < Veff(thetaStar)?
+  const Eeff = 0.5*aw*aw*Math.sin(th0)**2 + Veff(th0);
+  const corrStable = Eeff < Veff(thetaStar);
+
+  // 태그 업데이트
+  const labTag  = document.getElementById('labStableTag');
+  const slowTag = document.getElementById('slowStableTag');
+
+  if (q <= 1) {
+    labTag.textContent  = '역진자 불안정 조건';
+    labTag.style.background = '#fef2f2'; labTag.style.color = 'var(--red)';
+    slowTag.textContent = '역진자 불안정 조건';
+    slowTag.style.background = '#fef2f2'; slowTag.style.color = 'var(--red)';
+  } else {
+    labTag.textContent  = corrStable ? '안정 예상 ✓' : '불안정 예상 ✗';
+    labTag.style.background = corrStable ? '#ecfdf5' : '#fef2f2';
+    labTag.style.color = corrStable ? 'var(--green)' : 'var(--red)';
+
+    slowTag.textContent = naiveStable ? '안정 예상 ✓' : '불안정 예상 ✗';
+    slowTag.style.background = naiveStable ? '#ecfdf5' : '#fef2f2';
+    slowTag.style.color = naiveStable ? 'var(--green)' : 'var(--red)';
+  }
+}
+
+function resetCmpSim() {
+  const p = getCmpParams();
+  const th0 = p.theta0;
+  const v0slow = -(p.A * p.omega / p.l) * Math.sin(th0);
+  cmpSt = {
+    lab:  {t:0, theta:th0, vel:0,       trace:[], stable:null, maxDev:0},
+    slow: {t:0, theta:th0, vel:v0slow,  trace:[], stable:null, maxDev:0}
+  };
+  document.getElementById('simStatusLab').textContent  = '—';
+  document.getElementById('simStatusSlow').textContent = '—';
+  updateCmpHUD();
+}
+
+function drawCmpPendulum(cv, ctx, st, color, bobColor) {
+  const p = getCmpParams();
+  const DPR = Math.max(1, window.devicePixelRatio||1);
+  const r = cv.getBoundingClientRect();
+  const W = Math.floor(r.width), H = Math.floor(r.height);
+  if (cv.width !== W*DPR || cv.height !== H*DPR) {
+    cv.width = W*DPR; cv.height = H*DPR;
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+  }
+
+  ctx.clearRect(0,0,W,H);
+  ctx.fillStyle = '#f8fafc'; ctx.fillRect(0,0,W,H);
+  // grid
+  ctx.strokeStyle='rgba(0,0,0,0.04)'; ctx.lineWidth=1;
+  for(let y=28;y<H-12;y+=24){ctx.beginPath();ctx.moveTo(12,y);ctx.lineTo(W-12,y);ctx.stroke();}
+
+  const meter = Math.min(W*0.28/Math.max(p.l,0.2), H*0.32/Math.max(p.l+p.A,0.3));
+  const px = W/2, baseY = H*0.52;
+  const py = baseY - p.A*meter*Math.sin(p.omega*st.t);
+  const lPx = p.l*meter;
+  const bx = px + lPx*Math.sin(st.theta);
+  const by = py + lPx*Math.cos(st.theta);
+
+  // pivot platform
+  ctx.strokeStyle='#94a3b8'; ctx.lineWidth=6; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(px-44,py); ctx.lineTo(px+44,py); ctx.stroke();
+  // dashed ref
+  ctx.setLineDash([5,6]); ctx.strokeStyle='#cbd5e1'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(px,baseY-24); ctx.lineTo(px,H-12); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // trace
+  st.trace.push({x:bx,y:by});
+  if(st.trace.length>180) st.trace.shift();
+  if(st.trace.length>2){
+    ctx.strokeStyle=color.replace('1)','.28)'); ctx.lineWidth=2;
+    ctx.beginPath();
+    st.trace.forEach((pt,i)=>{ if(i===0) ctx.moveTo(pt.x,pt.y); else ctx.lineTo(pt.x,pt.y); });
+    ctx.stroke();
+  }
+  // rod
+  ctx.strokeStyle='#1e293b'; ctx.lineWidth=3.5; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(bx,by); ctx.stroke();
+  // pivot dot
+  ctx.fillStyle='#f59e0b';
+  ctx.beginPath(); ctx.arc(px,py,7,0,Math.PI*2); ctx.fill();
+  // bob
+  ctx.fillStyle=bobColor; ctx.strokeStyle='#1e293b'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(bx,by,14,0,Math.PI*2); ctx.fill(); ctx.stroke();
+
+  // θ=π 위치 표시
+  const topX = px, topY = py - lPx;
+  ctx.strokeStyle='rgba(100,116,139,0.3)'; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+  ctx.beginPath(); ctx.arc(px,py,lPx,0,Math.PI*2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle='rgba(5,150,105,0.7)';
+  ctx.beginPath(); ctx.arc(topX,topY,5,0,Math.PI*2); ctx.fill();
+}
+
+function startCmpSim() {
+  if(cmpOn) return;
+  cmpOn = true;
+  const cvLab  = document.getElementById('simCvLab');
+  const cvSlow = document.getElementById('simCvSlow');
+  const ctxLab  = cvLab.getContext('2d');
+  const ctxSlow = cvSlow.getContext('2d');
+  let last = performance.now();
+
+  function loop(now) {
+    if(!cmpOn) return;
+    const dtW = Math.min(0.035, (now-last)/1000); last=now;
+    const p = getCmpParams();
+    const phDt = dtW * 0.55;
+    const ms = Math.min(1/650, (2*Math.PI/Math.max(p.omega,1))/42);
+    let rem = phDt;
+    while(rem>0){
+      const s=Math.min(ms,rem);
+      cmpRK4step(cmpSt.lab,  s, p);
+      cmpRK4step(cmpSt.slow, s, p);
+      rem -= s;
+    }
+    // wrap
+    ['lab','slow'].forEach(k=>{
+      if(Math.abs(cmpSt[k].theta)>Math.PI*32)
+        cmpSt[k].theta = ((cmpSt[k].theta+Math.PI)%(2*Math.PI)) - Math.PI;
+    });
+
+    drawCmpPendulum(cvLab,  ctxLab,  cmpSt.lab,  'rgba(29,78,216,1)',  '#1d4ed8');
+    drawCmpPendulum(cvSlow, ctxSlow, cmpSt.slow, 'rgba(5,150,105,1)',  '#059669');
+
+    document.getElementById('simTLab').textContent  = `t = ${cmpSt.lab.t.toFixed(2)}s`;
+    document.getElementById('simThLab').textContent = `θ = ${(cmpSt.lab.theta*180/Math.PI).toFixed(1)}°`;
+    document.getElementById('simTSlow').textContent  = `t = ${cmpSt.slow.t.toFixed(2)}s`;
+    document.getElementById('simThSlow').textContent = `θ = ${(cmpSt.slow.theta*180/Math.PI).toFixed(1)}°`;
+
+    // 5초 후 안정/불안정 판정
+    if(cmpSt.lab.t > 5) {
+      const thLab  = ((cmpSt.lab.theta  % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+      const thSlow = ((cmpSt.slow.theta % (2*Math.PI)) + 2*Math.PI) % (2*Math.PI);
+      const stLab  = Math.abs(thLab  - Math.PI) < 0.8;
+      const stSlow = Math.abs(thSlow - Math.PI) < 0.8;
+      const elLab  = document.getElementById('simStatusLab');
+      const elSlow = document.getElementById('simStatusSlow');
+      elLab.textContent  = stLab  ? '✓ 안정' : '✗ 이탈';
+      elLab.style.color  = stLab  ? 'var(--green)' : 'var(--red)';
+      elSlow.textContent = stSlow ? '✓ 안정' : '✗ 이탈';
+      elSlow.style.color = stSlow ? 'var(--green)' : 'var(--red)';
+    }
+
+    cmpRAF = requestAnimationFrame(loop);
+  }
+  cmpRAF = requestAnimationFrame(loop);
+}
+
+function stopCmpSim() {
+  cmpOn = false;
+  if(cmpRAF){ cancelAnimationFrame(cmpRAF); cmpRAF=null; }
+}
+
+// cmp slider events handled by syncPairs above
+document.getElementById('cmpReset').addEventListener('click', resetCmpSim);
+
+// ═══════════════════════════════════════════════
+// NUMBER INPUT ↔ RANGE SYNC
+// ═══════════════════════════════════════════════
+// 각 (rangeId, numberId, clamp_min, clamp_max, onChangeFn) 정의
+const syncPairs = [
+  // s10 veff
+  { r:'awSl', n:'awNum', min:0,    max:30,  step:0.5,  onChange: () => { if(vChart) updateVeff(+document.getElementById('awSl').value); } },
+  { r:'lSl',  n:'lNum',  min:0.25, max:5.0, step:0.05, onChange: () => { if(vChart) updateVeff(+document.getElementById('awSl').value); } },
+  // s11 sim
+  { r:'sL',   n:'sLNum', min:0.25, max:5.0, step:0.01, onChange: updateSimHUD },
+  { r:'sA',   n:'sANum', min:0,    max:0.25,step:0.005, onChange: updateSimHUD },
+  { r:'sW',   n:'sWNum', min:5,    max:500, step:1,    onChange: updateSimHUD },
+  { r:'sTh',  n:'sThNum',min:0,    max:180, step:1,    onChange: () => {
+      simSt.theta = +document.getElementById('sTh').value * Math.PI/180;
+      simSt.vel=0; simSt.t=0; simSt.trace=[];
+      updateSimHUD();
+  }},
+  // s13 cmp
+  { r:'sThCmp', n:'sThCmpNum', min:108, max:180, step:1,    onChange: resetCmpSim },
+  { r:'sACmp',  n:'sACmpNum',  min:0.01,max:0.25,step:0.005, onChange: () => {
+      document.getElementById('sACmpV').textContent = (+document.getElementById('sACmp').value).toFixed(3)+'m';
+      resetCmpSim();
+  }},
+  { r:'sWCmp',  n:'sWCmpNum',  min:5,   max:500, step:1,    onChange: () => {
+      document.getElementById('sWCmpV').textContent = (+document.getElementById('sWCmp').value).toFixed(0)+' r/s';
+      resetCmpSim();
+  }},
+];
+
+syncPairs.forEach(({r, n, min, max, step, onChange}) => {
+  const rangeEl  = document.getElementById(r);
+  const numberEl = document.getElementById(n);
+  if (!rangeEl || !numberEl) return;
+
+  // 초기 number 값 동기화
+  numberEl.value = rangeEl.value;
+
+  // range → number + trigger onChange
+  rangeEl.addEventListener('input', () => {
+    numberEl.value = rangeEl.value;
+    onChange();
+  });
+
+  // number → range  (Enter 또는 blur 시 적용)
+  function applyNumber() {
+    let v = parseFloat(numberEl.value);
+    if (isNaN(v)) { numberEl.value = rangeEl.value; return; }
+    v = Math.min(max, Math.max(min, Math.round(v / step) * step));
+    v = parseFloat(v.toFixed(10)); // 부동소수점 정리
+    rangeEl.value   = v;
+    numberEl.value  = v;
+    onChange();
+  }
+  numberEl.addEventListener('change', applyNumber);
+  numberEl.addEventListener('keydown', e => { if (e.key === 'Enter') { applyNumber(); e.target.blur(); } });
+});
+
+// ═══════════════════════════════════════════════
+// SLIDE ENTER HOOKS
+// ═══════════════════════════════════════════════
+function onEnter(idx){
+  if(idx===1) startAnim(); else stopAnim();
+  // idx=9: s10(veff), idx=10: s11(sim), idx=11: s10b(correction), idx=12: s12slow(cmp)
+  if(idx===9) setTimeout(initVeff,120);
+  if(idx===10){ updateSimHUD(); startSim(); } else stopSim();
+  if(idx===12){
+    resetCmpSim();
+    startCmpSim();
+  } else stopCmpSim();
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+slides[0].classList.add('active');
+document.getElementById('counter').textContent = `1 / ${N_SLIDES}`;
+document.getElementById('pFill').style.width = `${100/N_SLIDES}%`;
+if(window.MathJax){
+  MathJax.startup.promise.then(()=>MathJax.typesetPromise());
+}
+</script>
+</body>
+</html>
