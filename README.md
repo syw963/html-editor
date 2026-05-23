@@ -15,6 +15,12 @@ npm run dev
 npm run build
 ```
 
+## GitHub Pages 배포
+
+이 프로젝트는 Vite 빌드 결과물인 `dist`를 배포해야 합니다. 저장소 루트의 `index.html`을 그대로 GitHub Pages에 올리면 브라우저가 `/src/main.tsx`를 직접 읽게 되어 앱이 열리지 않습니다.
+
+포함된 GitHub Actions 워크플로는 `main` 브랜치에 push하면 자동으로 `npm ci`, `npm run build`를 실행하고 `dist` 폴더를 GitHub Pages에 배포합니다. 저장소 설정에서 Pages Source를 `GitHub Actions`로 선택하세요.
+
 ## 주요 기능
 
 - `.html` 파일 업로드 및 내부 파싱
